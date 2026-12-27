@@ -1,0 +1,16 @@
+# Pianola di Natale
+
+Interactive sheet music for beginners: *Astro del ciel* and *Tu scendi dalle stelle*, right hand with an
+optional left hand. It listens through the microphone: right notes turn green, and a wrong note is replaced
+on the staff, in red, by the one actually played. Audio is analysed in the browser and never leaves the device.
+
+Static site with no build step. To publish it: Settings > Pages > Deploy from a branch > `main`, `/ (root)`.
+The microphone only works over https (or localhost).
+
+- `songs.js`: the scores
+- `detector.js`: recognises which keys were struck
+- `tracker.js`: follows the player through the score
+- `app.js`: drawing and controls
+- `vendor/`: [VexFlow](https://www.vexflow.com) 4.2.5 (MIT licence)
+
+Tests: `node --test tests/run.test.js`

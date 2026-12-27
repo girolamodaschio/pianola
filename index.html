@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pianola di Natale</title>
+<meta name="description" content="Spartiti natalizi per principianti che ascoltano quello che suoni.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pianola">
+<meta name="theme-color" content="#17304a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317304a'/%3E%3Cellipse cx='12' cy='23' rx='6' ry='4.4' fill='%23fff' transform='rotate(-20 12 23)'/%3E%3Cpath d='M17 21V5' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav id="songs" aria-label="Canzoni"></nav>
+  <button id="left" type="button" aria-pressed="false">Mano sinistra</button>
+  <button id="mic" type="button" aria-pressed="false"><span id="level" aria-hidden="true"></span><span id="mic-label">Accendi microfono</span></button>
+</header>
+<main>
+  <div id="heading">
+    <div><h1 id="title"></h1><p id="credit"></p></div>
+    <button id="restart" type="button">Ricomincia</button>
+  </div>
+  <p id="status" role="status"></p>
+  <div id="score"></div>
+</main>
+<script src="vendor/vexflow-bravura.js"></script>
+<script src="songs.js"></script>
+<script src="detector.js"></script>
+<script src="tracker.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

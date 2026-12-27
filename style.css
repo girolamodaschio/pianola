@@ -1,0 +1,40 @@
+:root { --ink: #1b2430; --muted: #5b6673; --night: #17304a; --line: #d5dbe1; --ok: #1d7a4c; --bad: #c4231c; --cursor: #ffe9a8; color-scheme: light; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; font-weight: 600; min-height: 48px; padding: 8px 18px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+
+header { position: -webkit-sticky; position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--night);
+  padding: calc(10px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 10px calc(20px + env(safe-area-inset-left)); }
+#songs { display: flex; gap: 4px; margin-right: auto; }
+header button { background: transparent; color: #dfe8f0; }
+#songs button[aria-current="true"] { background: #fff; color: var(--night); }
+#left { border-color: #6d8299; }
+#left[aria-pressed="true"] { background: #dfe8f0; color: var(--night); }
+#mic { position: relative; overflow: hidden; background: #f0b429; color: #221a05; min-width: 206px; }
+#mic[aria-pressed="true"] { background: #1d7a4c; color: #fff; }
+#mic-label { position: relative; }
+#level { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: #b9f3d3; transform: scaleX(0); transform-origin: left; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 18px calc(20px + env(safe-area-inset-right)) 60px calc(20px + env(safe-area-inset-left)); }
+#heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+h1 { font: 600 30px/1.2 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; margin: 0; }
+#credit { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+#restart { background: #fff; color: var(--night); border-color: var(--line); }
+#status { min-height: 1.4em; margin: 12px 0 4px; font-size: 20px; }
+#status b.ok { color: var(--ok); } #status b.bad { color: var(--bad); }
+
+.system { display: block; width: 100%; height: auto; overflow: visible; scroll-margin-top: 90px; }
+.system text.name { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: var(--muted); text-anchor: middle; }
+.system text.played { font-weight: 700; fill: var(--bad); }
+.system text.name.ok { fill: var(--ok); }
+.system text.lyric { font: italic 14px "Iowan Old Style", Palatino, Georgia, serif; fill: var(--ink); text-anchor: middle; }
+.system text, .system .hit, .system .cursor { stroke: none; }
+.system .hit { fill: transparent; cursor: pointer; }
+.system .cursor { fill: var(--cursor); }
+
+@media (max-width: 620px) {
+  header { padding-left: 12px; padding-right: 12px; } #songs { width: 100%; } #songs button, #left, #mic { flex: 1; padding: 8px 10px; font-size: 15px; } #mic { min-width: 0; }
+  main { padding-left: 12px; padding-right: 12px; }
+}
