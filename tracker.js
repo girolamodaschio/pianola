@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-  const toMidi = p => LETTERS[p[0]] + 12 * (Number(p[1]) + 1);
+  const toMidi = p => LETTERS[p[0]] + (p[1] === '#' ? 1 : 0) + 12 * (Number(p[p.length - 1]) + 1);
   const QUAVERS = { 16: 0.5, 8: 1, '8d': 1.5, 4: 2, '4d': 3, 2: 4, '2d': 6, 1: 8 };
   const SPLIT = 60; // with both hands, middle C and above belongs to the right hand
 
@@ -11,8 +11,8 @@
     return bars.map(bar => {
       let at = 0;
       return bar.split(' ').map(token => {
-        const m = /^(r|[A-G]\d):(\w+?)(~?)(?:=(.+))?$/.exec(token);
-        const n = { rest: m[1] === 'r', pitch: m[1], dur: m[2], tie: !!m[3], lyric: (m[4] || '').replace(/~/g, '\u00a0'), at };
+        const m = /^(r|[A-G]#?\d):(\w+?)(~?)(?:@(\d+))?(?:=(.+))?$/.exec(token);
+        const n = { rest: m[1] === 'r', pitch: m[1], dur: m[2], tie: !!m[3], source: m[4] === undefined ? null : Number(m[4]), lyric: (m[5] || '').replace(/~/g, '\u00a0'), at };
         at += QUAVERS[m[2]];
         if (!n.rest) {
           n.midi = toMidi(m[1]) + shift;

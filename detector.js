@@ -117,9 +117,15 @@
 
     analyse(x, preStart) {
       const pre = this.long(x, preStart, this.win), post = this.long(x, FRAME - this.win, this.win);
+      // A key struck again while still ringing leaves almost nothing new: then subtract less.
+      // Not when singing: a voice swelling on a held note would look the same.
+      return this.explain(x, pre, post, 1.1) || (this.singing ? null : this.explain(x, pre, post, 0.5));
+    }
+
+    explain(x, pre, post, share) {
       const n = this.lastBin, y = new Float32Array(n), lo = Math.floor(95 * FFT / this.sr);
       let peak = 0;
-      for (let i = lo; i < n; i++) { y[i] = Math.max(0, post[i] - 1.1 * pre[i]); if (y[i] > peak) peak = y[i]; }
+      for (let i = lo; i < n; i++) { y[i] = Math.max(0, post[i] - share * pre[i]); if (y[i] > peak) peak = y[i]; }
       if (peak < 0.0004) return null;
       if (!this.isTone(x, y, lo)) return null;
       let energy = 0;

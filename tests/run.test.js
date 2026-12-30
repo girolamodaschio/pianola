@@ -31,6 +31,7 @@ test('every bar is complete and both hands line up', () => {
   for (const s of SONGS) {
     const full = { '6/8': 6, '3/4': 6, '4/4': 8 }[s.time || '6/8'];
     if (s.left) assert.equal(s.right.length, s.left.length);
+    if (s.pickup) assert.equal(len(s.right[0]) + len(s.right[s.right.length - 1]), full, s.id + ' first and last bar');
     s.right.forEach((b, i) => {
       if (s.left) assert.equal(len(b), len(s.left[i]), s.id + ' bar ' + i);
       if (!s.pickup || (i && i < s.right.length - 1)) assert.equal(len(b), full, s.id + ' bar ' + i);
@@ -120,4 +121,29 @@ test('a mistake just before a repeated note stays marked', () => {
   const t = new Tracker(SONGS.find(s => s.id === 'jubilate')); // C D E C C B ...
   [72, 74, 76, 74, 72, 71].forEach((m, i) => t.hear(one(m), i + 1));
   assert.equal(t.pos, 6); assert.deepEqual(t.results.map(r => r.ok), [true, true, true, false, true, true]);
+});
+
+const Mine = require('../mysongs.js');
+const saved = o => Object.assign(Mine.blank(), o);
+test('own songs: notes are cut at the bar line and tied', () => {
+  const s = Mine.toSong(saved({ time: '3/4', notes: [[60, 4], [66, 8], [null, 1]] }), true);
+  assert.deepEqual(s.right, ['C4:2@0 F#4:4~@1', 'F#4:2d@1', 'r:8@2 r:8 r:2']);
+  const t = new Tracker(s);
+  assert.deepEqual(t.steps.map(x => x.midi), [60, 66]);
+});
+test('own songs: pickup, ties and an empty song', () => {
+  const s = Mine.toSong(saved({ time: '4/4', pickup: 2, notes: [[67, 2], [72, 8, 1], [72, 2], [74, 2, 1], [76, 4]] }), true);
+  assert.equal(s.right[0], 'G4:4@0'); assert.equal(s.right[1], 'C5:1~@1');
+  assert.equal(new Tracker(s).steps.length, 4);
+  assert.equal(new Tracker(Mine.toSong(saved({}), true)).steps.length, 0);
+});
+test('own songs: storage, backup and damaged data', () => {
+  const box = {}, storage = { getItem: k => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = v; } };
+  const a = new Mine.MySongs(storage); a.list.push(saved({ title: 'Uno', notes: [[60, 2]] })); assert.ok(a.save());
+  const text = a.backup(), b = new Mine.MySongs(storage);
+  assert.equal(b.list[0].title, 'Uno'); assert.equal(b.restore(text), 0);
+  b.list[0].notes.push([62, 2]); assert.equal(b.restore(text), 1); assert.equal(b.list.length, 2);
+  assert.equal(b.restore('nope'), -1); assert.equal(b.restore('{}'), -1);
+  assert.deepEqual(Mine.clean({ notes: [['x', 2], [60, 7], [200, 2], [64, 2]], time: '9/9', key: 99, id: '<b>' }).notes, [[64, 2]]);
+  assert.equal(new Mine.MySongs(null).save(), false);
 });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pianola</title>
-<meta name="description" content="Spartiti per principianti che ascoltano quello che suoni: canzoni di Natale e riscaldamento per il coro.">
+<meta name="description" content="Spartiti per principianti che ascoltano quello che suoni: canzoni di Natale, classici, riscaldamento per il coro e brani tuoi.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pianola">
 <meta name="theme-color" content="#17304a">
@@ -24,16 +24,41 @@
       <div id="key" role="group" aria-label="Tonalità"><button id="lower" type="button" aria-label="Scendi di un semitono">−</button><span id="key-name" aria-live="polite"></span><button id="higher" type="button" aria-label="Sali di un semitono">+</button></div>
       <button id="names" type="button" aria-pressed="true">Nomi delle note</button>
       <button id="left" type="button" aria-pressed="false">Mano sinistra</button>
+      <button id="edit" type="button">Modifica</button>
       <button id="restart" type="button">Ricomincia</button>
     </div>
   </div>
+  <div id="settings">
+    <label>Titolo <input id="song-title" type="text" maxlength="80" autocomplete="off" placeholder="Senza titolo"></label>
+    <label>Tempo <select id="song-time"><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option></select></label>
+    <label>Tonalità <select id="song-key"></select></label>
+    <label>Levare <select id="song-pickup"></select></label>
+    <button id="done" type="button">Fatto</button>
+    <button id="delete" type="button">Elimina brano</button>
+  </div>
   <p id="status" role="status"></p>
   <div id="score"></div>
+  <details id="backup">
+    <summary>Copia di sicurezza</summary>
+    <p>I tuoi brani sono salvati solo qui. Safari può cancellarli se non apri il sito per più di una settimana: copia questo testo in una nota, e incollalo qui per recuperarli.</p>
+    <textarea id="backup-text" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Testo della copia di sicurezza"></textarea>
+    <div class="row"><button id="backup-copy" type="button">Copia i miei brani</button><button id="backup-restore" type="button">Recupera dal testo</button></div>
+    <p id="backup-status" role="status"></p>
+  </details>
 </main>
+<div id="dock">
+  <div class="row"><div id="lengths" role="group" aria-label="Durata"></div>
+    <button id="rest" type="button">Pausa</button><button id="tie" type="button" aria-pressed="false">Legatura</button>
+    <button id="back" type="button" aria-label="Nota precedente">‹</button><button id="forward" type="button" aria-label="Nota successiva">›</button>
+    <button id="erase" type="button">Cancella</button></div>
+  <div id="piano-box"><div id="piano"></div></div>
+</div>
 <script src="vendor/vexflow-bravura.js"></script>
 <script src="songs.js"></script>
 <script src="detector.js"></script>
 <script src="tracker.js"></script>
+<script src="mysongs.js"></script>
+<script src="editor.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
