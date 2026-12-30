@@ -1,5 +1,7 @@
 # Pianola
 
+**Open the site: https://girolamodaschio.github.io/pianola/**
+
 Interactive sheet music for beginners: Christmas carols (right hand, optional left hand) and choir warm-ups
 (scales and canons, transposable by semitones). Note names under the staff can be hidden. It listens through the microphone: right notes turn green, and a wrong note is replaced
 on the staff, in red, by the one actually played. Audio is analysed in the browser and never leaves the device.
