@@ -1,7 +1,7 @@
-# Pianola di Natale
+# Pianola
 
-Interactive sheet music for beginners: *Astro del ciel* and *Tu scendi dalle stelle*, right hand with an
-optional left hand. It listens through the microphone: right notes turn green, and a wrong note is replaced
+Interactive sheet music for beginners: Christmas carols (right hand, optional left hand) and choir warm-ups
+(scales and canons, transposable by semitones). Note names under the staff can be hidden. It listens through the microphone: right notes turn green, and a wrong note is replaced
 on the staff, in red, by the one actually played. Audio is analysed in the browser and never leaves the device.
 
 Static site with no build step. To publish it: Settings > Pages > Deploy from a branch > `main`, `/ (root)`.

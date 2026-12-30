@@ -1,10 +1,15 @@
 (function () {
   'use strict';
   const VF = Vex.Flow, $ = id => document.getElementById(id);
-  const NAMES = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
-  const KEYS = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
+  const ITALIAN = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+  const NATURAL = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const QUAVERS = { 16: 0.5, 8: 1, '8d': 1.5, 4: 2, '4d': 3, 2: 4, '2d': 6, 1: 8 };
+  // Major keys by semitones above C, with the letters their signature alters.
+  const MAJOR = [['C', ''], ['Db', 'BEADG'], ['D', 'FC'], ['Eb', 'BEA'], ['E', 'FCGD'], ['F', 'B'],
+    ['F#', 'FCGDAE'], ['G', 'F'], ['Ab', 'BEAD'], ['A', 'FCG'], ['Bb', 'BE'], ['B', 'FCGDA']];
+  const SECTIONS = [['natale', 'Natale'], ['voce', 'Riscaldamento voce']];
+  const TOP = 81, BOTTOM = 53; // transposing keeps the song on, or close to, the staff
   const OK = '#1d7a4c', BAD = '#c4231c';
-  const name = midi => NAMES[midi % 12];
 
   const store = {
     get(k) { try { return localStorage.getItem('pianola.' + k); } catch (e) { return null; } },
@@ -13,7 +18,34 @@
 
   let song = SONGS.find(s => s.id === store.get('song')) || SONGS[0];
   let bothHands = store.get('left') === '1';
+  let showNames = store.get('names') !== '0';
+  let shift = 0;
   let tracker, systems = [];
+
+  /* ---------- keys and note names ---------- */
+
+  const keyOf = semitones => MAJOR[((semitones % 12) + 12) % 12];
+  const pretty = p => ITALIAN[p[0]] + (p[1] === '#' ? '♯' : p[1] === 'b' ? '♭' : '');
+
+  /* How a key of the piano is written in the current key: letter, sign, octave, and the
+   * accidental to print, if the key signature does not already say it. */
+  function spell(midi) {
+    const [tonic, altered] = keyOf(shift), flats = tonic[1] === 'b' || tonic === 'F', sign = flats ? 'b' : '#';
+    const pc = midi % 12, sounds = (l, s) => (NATURAL[l] + (s === '#' ? 1 : s === 'b' ? 11 : 0)) % 12 === pc;
+    const make = (l, s, print) => ({
+      letter: l, sign: s, print,
+      octave: Math.floor((midi - (s === '#' ? 1 : s === 'b' ? -1 : 0)) / 12) - 1
+    });
+    for (const l of 'CDEFGAB') { const s = altered.includes(l) ? sign : ''; if (sounds(l, s)) return make(l, s, ''); }
+    for (const l of 'CDEFGAB') if (sounds(l, '')) return make(l, '', 'n');
+    for (const l of 'CDEFGAB') if (sounds(l, sign)) return make(l, sign, sign);
+  }
+  const name = midi => { const s = spell(midi); return pretty(s.letter + s.sign); };
+
+  function canShift(by) {
+    const all = tracker.steps.map(s => s.midi), next = shift + by;
+    return next >= -6 && next <= 11 && Math.min.apply(null, all) + by >= BOTTOM && Math.max.apply(null, all) + by <= TOP;
+  }
 
   /* ---------- score ---------- */
 
@@ -22,12 +54,12 @@
       return new VF.StaveNote({ clef, keys: [clef === 'bass' ? 'd/3' : 'b/4'], duration: n.dur + 'r' });
     }
     const midi = result ? result.midi : n.midi, dotted = n.dur.endsWith('d');
-    const key = KEYS[midi % 12];
+    const s = spell(midi);
     const note = new VF.StaveNote({
-      clef, keys: [key + '/' + (Math.floor(midi / 12) - 1)], duration: n.dur.replace('d', ''), dots: dotted ? 1 : 0, auto_stem: true
+      clef, keys: [s.letter + s.sign + '/' + s.octave], duration: n.dur.replace('d', ''), dots: dotted ? 1 : 0, auto_stem: true
     });
     if (dotted) VF.Dot.buildAndAttach([note], { all: true });
-    if (key.length > 1 && !n.continues) note.addModifier(new VF.Accidental('#'), 0);
+    if (s.print && !n.continues) note.addModifier(new VF.Accidental(s.print), 0);
     if (result) {
       const color = result.ok ? OK : BAD;
       note.setStyle({ fillStyle: color, strokeStyle: color });
@@ -38,12 +70,13 @@
 
   function buildVoice(bar, clef, results) {
     const notes = bar.map(n => vexNote(n, clef, n.rest ? null : results[n.id]));
-    const ticks = bar.reduce((s, n) => s + { 16: 0.5, 8: 1, '8d': 1.5, 4: 2, '4d': 3, '2d': 6 }[n.dur], 0);
+    const ticks = bar.reduce((s, n) => s + QUAVERS[n.dur], 0);
     const voice = new VF.Voice({ num_beats: ticks * 2, beat_value: 16 }).setStrict(false).addTickables(notes);
-    // Beam per dotted crotchet, the way 6/8 is written.
+    // Beams follow the beat: dotted crotchets in 6/8, half bars in 4/4, whole bars in 3/4.
+    const span = { '6/8': 3, '4/4': 4, '3/4': 6 }[song.time || '6/8'];
     const beams = [];
-    for (const half of [0, 3]) {
-      const group = notes.filter((_, i) => bar[i].at >= half && bar[i].at < half + 3 && !bar[i].rest && /^(8d?|16)$/.test(bar[i].dur));
+    for (let half = 0; half < 8; half += span) {
+      const group = notes.filter((_, i) => bar[i].at >= half && bar[i].at < half + span && !bar[i].rest && /^(8d?|16)$/.test(bar[i].dur));
       const idx = group.map(g => notes.indexOf(g));
       if (group.length > 1 && idx[idx.length - 1] - idx[0] === idx.length - 1) {
         const beam = new VF.Beam(group, true);
@@ -64,12 +97,21 @@
     r.setAttribute('rx', 7); r.setAttribute('class', cls); return r;
   }
 
+  // Numbered dot above the bar where a voice of the canon comes in.
+  function entryMark(x, number) {
+    const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
+    g.setAttribute('class', 'entry');
+    c.setAttribute('cx', x); c.setAttribute('cy', 11); c.setAttribute('r', 9);
+    g.appendChild(c); svgText(g, x, 15.5, '', number);
+    return g;
+  }
+
   function drawSystem(sys) {
     const { el, bars, width, first, last } = sys;
     const lyrics = song.right.some(b => b.includes('='));
-    const treble = 2, namesY = 130;
-    const bassTop = lyrics ? 148 : 130;
-    const height = bothHands ? bassTop + 142 : (lyrics ? 168 : 150);
+    const treble = 2, namesY = 130, lyricY = showNames ? namesY + 18 : namesY;
+    const both = !!tracker.left, bassTop = lyrics ? lyricY : 130;
+    const height = both ? bassTop + (showNames ? 142 : 112) : (lyrics ? lyricY + 20 : 150);
     el.textContent = '';
     const renderer = new VF.Renderer(el, VF.Renderer.Backends.SVG);
     renderer.resize(width, height);
@@ -78,30 +120,33 @@
     svg.setAttribute('class', 'system');
     svg.removeAttribute('style'); svg.removeAttribute('width'); svg.removeAttribute('height');
 
-    const intro = (bothHands ? 14 : 2) + 44 + (first ? 34 : 0);
-    const weight = b => (tracker.right[b].length > 1 ? 1.6 : 0.6) + tracker.right[b].length;
+    const margin = both ? 14 : 2, signs = keyOf(shift);
+    const intro = margin + 44 + (first ? 34 : 0) + (signs[1] ? 8 + 10 * signs[1].length : 0);
+    const weight = b => (b === 0 && song.pickup ? 0.6 : 1.6) + tracker.right[b].length;
     const total = bars.reduce((s, b) => s + weight(b), 0);
     // A short last line keeps normal spacing instead of stretching across the page.
     const usable = (width - intro - 6) * (last ? Math.min(1, total / sys.typical * 1.1) : 1);
-    let x = bothHands ? 14 : 2;
+    let x = margin;
     const placed = { right: [], left: [] }, touch = [];
     bars.forEach((b, i) => {
-      const w = usable * weight(b) / total + (i === 0 ? intro - (bothHands ? 14 : 2) : 0);
+      const w = usable * weight(b) / total + (i === 0 ? intro - margin : 0);
       const make = (y, clef) => {
         const s = new VF.Stave(x, y, w, { space_above_staff_ln: 3 });
-        if (i === 0) { s.addClef(clef); if (first) s.addTimeSignature('6/8'); }
+        if (i === 0) { s.addClef(clef); s.addKeySignature(signs[0]); if (first) s.addTimeSignature(song.time || '6/8'); }
         if (b === tracker.right.length - 1) s.setEndBarType(VF.Barline.type.END);
         return s;
       };
       const staves = [make(treble, 'treble')];
       const parts = [buildVoice(tracker.right[b], 'treble', tracker.results)];
-      if (bothHands) {
+      if (both) {
         staves.push(make(bassTop, 'bass'));
         parts.push(buildVoice(tracker.left[b], 'bass', tracker.leftResults));
       }
       const start = Math.max.apply(null, staves.map(s => s.getNoteStartX()));
       staves.forEach(s => { s.setNoteStartX(start); s.setContext(ctx).draw(); });
-      if (bothHands) {
+      const voice = (song.entries || []).indexOf(b);
+      if (voice >= 0) svg.appendChild(entryMark(i === 0 ? start + 4 : x + 12, voice + 1));
+      if (both) {
         const join = type => new VF.StaveConnector(staves[0], staves[1]).setType(type).setContext(ctx).draw();
         if (i === 0) { join(VF.StaveConnector.type.BRACE); join(VF.StaveConnector.type.SINGLE_LEFT); }
         join(b === tracker.right.length - 1 ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT);
@@ -133,9 +178,10 @@
         if (n.continues) return;
         const r = results[n.id], cx = mid(v);
         const wrong = r && !r.ok;
-        svgText(svg, cx, y, 'name' + (wrong ? ' played' : r ? ' ok' : ''), wrong ? '✗' + name(r.midi) : name(n.midi));
+        const state = wrong ? ' played' : r ? ' ok' : '';
+        if (showNames) svgText(svg, cx, y, 'name' + state, wrong ? '✗' + name(r.midi) : name(n.midi));
         if (hand === 'left') return;
-        if (n.lyric) svgText(svg, cx, y + 18, 'lyric', n.lyric);
+        if (n.lyric) svgText(svg, cx, lyricY, 'lyric', n.lyric);
         touch.push({ x: cx, id: n.id });
         if (n.id === tracker.pos) {
           svg.insertBefore(svgRect(svg, cx - 17, treble + 8, 34, namesY - treble - 2, 'cursor'), svg.firstChild);
@@ -154,9 +200,9 @@
     const box = $('score'), css = box.clientWidth;
     if (!css) return;
     const scale = css > 700 ? 1.22 : 1, width = Math.floor(css / scale);
-    const perLine = width > 860 ? 4 : width > 560 ? 3 : 2;
+    const perLine = width > 860 ? 4 : width > 560 ? 3 : width > 420 ? 2 : 1;
     box.textContent = ''; systems = [];
-    const count = tracker.right.length, pickup = song.right[0].split(' ').length === 1 ? 1 : 0;
+    const count = tracker.right.length, pickup = song.pickup ? 1 : 0;
     const groups = [];
     for (let b = 0; b < count;) {
       const n = perLine + (b === 0 ? pickup : 0);
@@ -201,23 +247,65 @@
   function report() {
     if (tracker.done) {
       const all = tracker.results.concat(tracker.leftResults).filter(Boolean), good = all.filter(r => r.ok).length;
-      say(good === all.length ? [['Bravissimo!', 'ok'], ' Tutte le note giuste.']
-        : ['Finito: ', [good + ' giuste', 'ok'], ', ', [(all.length - good) + ' sbagliate', 'bad'], '.']);
+      const again = song.section === 'voce' && canShift(1) ? ' Tocca + per ripetere un semitono più su.' : '';
+      say(good === all.length ? [['Bravissimo!', 'ok'], ' Tutte le note giuste.' + again]
+        : ['Finito: ', [good + ' giuste', 'ok'], ', ', [(all.length - good) + ' sbagliate', 'bad'], '.' + again]);
       return;
     }
     const want = name(tracker.steps[tracker.pos].midi), r = tracker.results[tracker.pos];
-    if (r) say(['Hai suonato ', [name(r.midi), 'bad'], ', qui c’è ', [want, 'ok'], '. Riprova o vai avanti.']);
+    if (!showNames) {
+      say(r ? [['Nota sbagliata.', 'bad'], ' Riprova o vai avanti.']
+        : [mic.on ? 'Suona la nota evidenziata.' : 'Accendi il microfono e suona la nota evidenziata.']);
+    } else if (r) say(['Hai suonato ', [name(r.midi), 'bad'], ', qui c’è ', [want, 'ok'], '. Riprova o vai avanti.']);
     else if (mic.on) say(['Suona ', [want, ''], '.']);
     else say(['Accendi il microfono e suona ', [want, ''], '.']);
   }
 
   function start() {
-    tracker = new Tracker(song, bothHands);
+    const section = song.section || 'natale';
+    tracker = new Tracker(song, { bothHands, shift, singing: section === 'voce' });
+    drawMenu(section);
     $('title').textContent = song.title;
-    $('credit').textContent = song.credit;
-    document.querySelectorAll('#songs button').forEach(b => b.setAttribute('aria-current', String(b.dataset.id === song.id)));
+    $('credit').textContent = song.credit + (song.entries ? ' Ogni voce parte dall’inizio quando la precedente arriva al numero 2.' : '');
+    $('left').hidden = !song.left;
     $('left').setAttribute('aria-pressed', String(bothHands));
+    $('names').setAttribute('aria-pressed', String(showNames));
+    $('key').hidden = section !== 'voce';
+    $('key-name').textContent = name((song.minor ? 57 : 60) + shift) + (song.minor ? ' minore' : ' maggiore');
+    $('lower').disabled = !canShift(-1);
+    $('higher').disabled = !canShift(1);
     layout(); report();
+  }
+
+  function menuButton(label, current, action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.setAttribute('aria-current', String(current));
+    b.addEventListener('click', action);
+    return b;
+  }
+
+  function open(s) {
+    song = s; shift = 0; store.set('song', s.id);
+    start(); window.scrollTo(0, 0);
+  }
+
+  function drawMenu(section) {
+    const inSection = id => SONGS.filter(s => (s.section || 'natale') === id);
+    $('sections').textContent = $('songs').textContent = '';
+    SECTIONS.forEach(([id, label]) => $('sections').appendChild(
+      menuButton(label, id === section, () => { if (id !== section) open(inSection(id)[0]); })));
+    const rows = {};
+    inSection(section).forEach(s => {
+      const g = s.group || '';
+      if (!rows[g]) {
+        const box = document.createElement('div');
+        if (g) { const h = document.createElement('h2'); h.textContent = g; box.appendChild(h); }
+        rows[g] = document.createElement('div'); rows[g].className = 'row';
+        box.appendChild(rows[g]); $('songs').appendChild(box);
+      }
+      rows[g].appendChild(menuButton(s.title, s === song, () => open(s)));
+    });
   }
 
   function goTo(step) {
@@ -271,6 +359,7 @@
     mic.timer = setInterval(() => {
       if (ctx.state !== 'running') return;
       node.getFloatTimeDomainData(frame);
+      detector.singing = tracker.singing;
       const notes = detector.process(frame, ctx.currentTime);
       if (++shown % 3 === 0) {
         const db = 20 * Math.log10(detector.level + 1e-6);
@@ -305,11 +394,13 @@
 
   /* ---------- controls ---------- */
 
-  SONGS.forEach(s => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.id = s.id; b.textContent = s.title;
-    b.addEventListener('click', () => { song = s; store.set('song', s.id); start(); window.scrollTo(0, 0); });
-    $('songs').appendChild(b);
+  const transpose = by => { if (canShift(by)) { shift += by; start(); } };
+  $('lower').addEventListener('click', () => transpose(-1));
+  $('higher').addEventListener('click', () => transpose(1));
+  $('names').addEventListener('click', () => {
+    showNames = !showNames; store.set('names', showNames ? '1' : '0');
+    $('names').setAttribute('aria-pressed', String(showNames));
+    layout(); report(); // keeps the marks made so far
   });
   $('left').addEventListener('click', () => { bothHands = !bothHands; store.set('left', bothHands ? '1' : '0'); start(); });
   $('restart').addEventListener('click', () => goTo(0));

@@ -3,10 +3,10 @@
   'use strict';
   const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const toMidi = p => LETTERS[p[0]] + 12 * (Number(p[1]) + 1);
-  const QUAVERS = { 16: 0.5, 8: 1, '8d': 1.5, 4: 2, '4d': 3, '2d': 6 };
+  const QUAVERS = { 16: 0.5, 8: 1, '8d': 1.5, 4: 2, '4d': 3, 2: 4, '2d': 6, 1: 8 };
   const SPLIT = 60; // with both hands, middle C and above belongs to the right hand
 
-  function parseHand(bars) {
+  function parseHand(bars, shift) {
     let id = 0, tied = null;
     return bars.map(bar => {
       let at = 0;
@@ -15,7 +15,7 @@
         const n = { rest: m[1] === 'r', pitch: m[1], dur: m[2], tie: !!m[3], lyric: (m[4] || '').replace(/~/g, '\u00a0'), at };
         at += QUAVERS[m[2]];
         if (!n.rest) {
-          n.midi = toMidi(m[1]);
+          n.midi = toMidi(m[1]) + shift;
           n.continues = !!tied;
           n.id = tied ? tied.id : id++; // tied notes share one id: they are struck once
           tied = n.tie ? n : null;
@@ -26,9 +26,12 @@
   }
 
   class Tracker {
-    constructor(song, bothHands) {
-      this.right = parseHand(song.right);
-      this.left = bothHands ? parseHand(song.left) : null;
+    /* options: bothHands, shift (semitones), singing (the player also sings along) */
+    constructor(song, options) {
+      const o = options || {};
+      this.singing = !!o.singing;
+      this.right = parseHand(song.right, o.shift || 0);
+      this.left = o.bothHands && song.left ? parseHand(song.left, o.shift || 0) : null;
       this.steps = [];
       this.right.forEach((bar, b) => bar.forEach(n => {
         if (n.rest || n.continues) return;
@@ -47,6 +50,7 @@
       this.pos = from;
       this.octave = 0;
       this.lastHit = null;
+      this.slip = null;
       this.astray = []; // notes heard since the last right one
     }
 
@@ -74,9 +78,25 @@
 
     judge(midi, now) {
       const same = i => i < this.steps.length && (midi - this.steps[i].midi) % 12 === 0;
-      if (same(this.pos)) return this.accept(this.pos, midi, now);
+      const slip = this.slip;
+      this.slip = null;
+      if (same(this.pos)) {
+        const i = this.pos, wrong = this.results[i];
+        this.accept(i, midi, now);
+        // If the next note is the same key, this may be that one rather than a correction.
+        if (wrong && same(i + 1)) this.slip = { step: i, wrong };
+        return true;
+      }
+      if (slip && same(this.pos + 1)) {
+        this.results[slip.step] = slip.wrong;
+        this.results[this.pos] = { ok: true, midi: this.steps[this.pos].midi };
+        return this.accept(this.pos + 1, midi, now);
+      }
       // The same key still ringing or bouncing, not a new mistake.
       if (this.lastHit && this.lastHit.midi === midi && now - this.lastHit.time < 0.3) return false;
+      // The voice joining in on the note just played is not a new key.
+      const last = this.steps[this.pos - 1];
+      if (this.singing && last && (midi - last.midi) % 12 === 0 && now - this.rightAt < 1) return false;
       this.astray.push(midi);
       this.lastHit = { midi, time: now };
       if (this.findPlace()) return true;
@@ -87,12 +107,18 @@
     }
 
     /* If a note went unheard or was skipped, the last three notes will match the song a
-     * little further on: jump there. Skipped notes stay unmarked, or show what was played. */
+     * little further on: jump there. A voice can cover some notes, so when singing two are enough. Skipped notes stay unmarked, or show what was played. */
     findPlace() {
-      const heard = this.astray, n = 3;
+      return this.matchAhead(3, 5) || (this.singing &&
+        (this.matchAhead(2, 3) || (this.pos === this.steps.length - 2 && this.matchAhead(1, 1)) || this.matchLoosely()));
+    }
+
+    // Do the last n notes heard fit the song, up to `reach` notes further on?
+    matchAhead(n, reach) {
+      const heard = this.astray;
       if (heard.length < n) return false;
       const last = heard.slice(-n);
-      for (let j = this.pos; j <= this.pos + 5 && j + n <= this.steps.length; j++) {
+      for (let j = this.pos; j <= this.pos + reach && j + n <= this.steps.length; j++) {
         if (!last.every((m, k) => (m - this.steps[j + k].midi) % 12 === 0)) continue;
         const wrong = heard.slice(0, -n).slice(-(j - this.pos));
         for (let i = this.pos; i < j; i++) {
@@ -109,11 +135,29 @@
       return false;
     }
 
+    // Same idea, but some of the notes in between may be missing too.
+    matchLoosely() {
+      const heard = this.astray.slice(-5), n = heard.length, fits = (m, i) => (m - this.steps[i].midi) % 12 === 0;
+      if (n < 3) return false;
+      for (let j = this.pos + 2; j <= this.pos + 9 && j < this.steps.length; j++) {
+        if (!fits(heard[n - 1], j)) continue;
+        const hits = [j];
+        for (let h = n - 2, i = j - 1; h >= 0 && i >= this.pos; i--) if (fits(heard[h], i)) { hits.push(i); h--; }
+        if (hits.length < 3 || hits.length < n - 1) continue;
+        for (let i = this.pos; i <= j; i++) this.results[i] = hits.includes(i) ? { ok: true, midi: this.steps[i].midi } : undefined;
+        this.pos = j + 1;
+        this.astray = [];
+        return true;
+      }
+      return false;
+    }
+
     accept(i, midi, now) {
       this.astray = [];
       this.octave = this.steps[i].midi - midi; // keyboards are often set an octave off
       this.results[i] = { ok: true, midi: this.steps[i].midi };
       this.lastHit = { midi, time: now };
+      this.rightAt = now;
       this.pos = i + 1;
       return true;
     }

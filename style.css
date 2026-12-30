@@ -7,21 +7,29 @@ button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 
 header { position: -webkit-sticky; position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--night);
   padding: calc(10px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 10px calc(20px + env(safe-area-inset-left)); }
-#songs { display: flex; gap: 4px; margin-right: auto; }
+#sections { display: flex; gap: 4px; margin-right: auto; }
 header button { background: transparent; color: #dfe8f0; }
-#songs button[aria-current="true"] { background: #fff; color: var(--night); }
-#left { border-color: #6d8299; }
-#left[aria-pressed="true"] { background: #dfe8f0; color: var(--night); }
+#sections button[aria-current="true"] { background: #fff; color: var(--night); }
 #mic { position: relative; overflow: hidden; background: #f0b429; color: #221a05; min-width: 206px; }
 #mic[aria-pressed="true"] { background: #1d7a4c; color: #fff; }
 #mic-label { position: relative; }
 #level { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: #b9f3d3; transform: scaleX(0); transform-origin: left; }
 
 main { max-width: 1240px; margin: 0 auto; padding: 18px calc(20px + env(safe-area-inset-right)) 60px calc(20px + env(safe-area-inset-left)); }
-#heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+#songs { display: grid; gap: 10px; margin-bottom: 20px; }
+#songs h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+#songs .row, #tools { display: flex; flex-wrap: wrap; gap: 8px; }
+main button { background: #fff; color: var(--night); border-color: var(--line); }
+#songs button { padding: 8px 14px; }
+#songs button[aria-current="true"], #tools button[aria-pressed="true"] { background: #dfe8f0; border-color: #6d8299; }
+#key { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; }
+#key button { border: 0; font-size: 24px; line-height: 1; padding: 0; width: 50px; }
+#key button:disabled { color: #b4bdc6; cursor: default; }
+#key-name { min-width: 118px; text-align: center; font-weight: 600; }
+[hidden] { display: none !important; }
+#heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; }
 h1 { font: 600 30px/1.2 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; margin: 0; }
 #credit { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
-#restart { background: #fff; color: var(--night); border-color: var(--line); }
 #status { min-height: 1.4em; margin: 12px 0 4px; font-size: 20px; }
 #status b.ok { color: var(--ok); } #status b.bad { color: var(--bad); }
 
@@ -33,8 +41,10 @@ h1 { font: 600 30px/1.2 "Iowan Old Style", Palatino, "Palatino Linotype", Georgi
 .system text, .system .hit, .system .cursor { stroke: none; }
 .system .hit { fill: transparent; cursor: pointer; }
 .system .cursor { fill: var(--cursor); }
+.system .entry circle { fill: var(--night); stroke: none; }
+.system .entry text { fill: #fff; stroke: none; font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-anchor: middle; }
 
 @media (max-width: 620px) {
-  header { padding-left: 12px; padding-right: 12px; } #songs { width: 100%; } #songs button, #left, #mic { flex: 1; padding: 8px 10px; font-size: 15px; } #mic { min-width: 0; }
+  header { padding-left: 12px; padding-right: 12px; } #sections { width: 100%; } #sections button, #mic { flex: 1; padding: 8px 10px; font-size: 15px; } #mic { min-width: 0; }
   main { padding-left: 12px; padding-right: 12px; }
 }

@@ -35,6 +35,7 @@
 
   class Detector {
     constructor(sampleRate) {
+      this.singing = false; // a voice over the piano hides part of each attack: listen harder
       this.sr = sampleRate;
       this.win = sampleRate > 60000 ? 8192 : 4096;
       this.short = makeFFT(2048);
@@ -74,8 +75,8 @@
 
       if (this.onset === null) {
         const f = this.flux(x);
-        if (f < 0.2) this.armed = true;
-        if (this.armed && rms > Math.max(0.0012, this.noise * 2.5) && f > 0.33) {
+        if (f < (this.singing ? 0.15 : 0.2)) this.armed = true;
+        if (this.armed && rms > Math.max(0.0012, this.noise * 2.5) && f > (this.singing ? 0.22 : 0.33)) {
           this.onset = now; this.armed = false;
         }
         return null;
