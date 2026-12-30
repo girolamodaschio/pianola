@@ -7,7 +7,7 @@
   // Major keys by semitones above C, with the letters their signature alters.
   const MAJOR = [['C', ''], ['Db', 'BEADG'], ['D', 'FC'], ['Eb', 'BEA'], ['E', 'FCGD'], ['F', 'B'],
     ['F#', 'FCGDAE'], ['G', 'F'], ['Ab', 'BEAD'], ['A', 'FCG'], ['Bb', 'BE'], ['B', 'FCGDA']];
-  const SECTIONS = [['natale', 'Natale'], ['classici', 'Classici'], ['voce', 'Riscaldamento'], ['mio', 'I miei brani']];
+  const SECTIONS = [['natale', 'Natale'], ['classici', 'Classici'], ['voce', 'Riscaldamento']];
   const TOP = 84, BOTTOM = 53; // transposing keeps the song on, or close to, the staff
   const OK = '#1d7a4c', BAD = '#c4231c';
 
@@ -16,15 +16,11 @@
     set(k, v) { try { localStorage.setItem('pianola.' + k, v); } catch (e) { /* private browsing */ } }
   };
 
-  let blocked = null; // storage can be switched off altogether
-  try { blocked = window.localStorage; } catch (e) { /* songs then last only for this visit */ }
-  const mine = new Mine.MySongs(blocked);
   const sectionOf = s => s.section || 'natale';
-  const songsIn = id => (id === 'mio' ? mine.list.map(s => Mine.toSong(s, true)) : SONGS.filter(s => sectionOf(s) === id));
+  const songsIn = id => SONGS.filter(s => sectionOf(s) === id);
 
-  let song = SONGS.concat(songsIn('mio')).find(s => s.id === store.get('song')) || SONGS[0];
+  let song = SONGS.find(s => s.id === store.get('song')) || SONGS[0];
   let section = sectionOf(song);
-  let mode = 'play'; // 'play', 'edit' or 'empty' (no songs of your own yet)
   let bothHands = store.get('left') === '1';
   let showNames = store.get('names') !== '0';
   let shift = 0;
@@ -38,7 +34,7 @@
   /* How a key of the piano is written in the current key: letter, sign, octave, and the
    * sign (usual) that letter already has in the key signature. */
   function spell(midi) {
-    const [tonic, altered] = keyOf(shift + (song.key || 0)), flats = tonic[1] === 'b' || tonic === 'F', sign = flats ? 'b' : '#';
+    const [tonic, altered] = keyOf(shift), flats = tonic[1] === 'b' || tonic === 'F', sign = flats ? 'b' : '#';
     const pc = midi % 12, sounds = (l, s) => (NATURAL[l] + (s === '#' ? 1 : s === 'b' ? 11 : 0)) % 12 === pc;
     const make = (l, s) => ({
       letter: l, sign: s, usual: altered.includes(l) ? sign : '',
@@ -136,7 +132,7 @@
     svg.setAttribute('class', 'system');
     svg.removeAttribute('style'); svg.removeAttribute('width'); svg.removeAttribute('height');
 
-    const margin = both ? 14 : 2, signs = keyOf(shift + (song.key || 0));
+    const margin = both ? 14 : 2, signs = keyOf(shift);
     const intro = margin + 44 + (first ? 34 : 0) + (signs[1] ? 8 + 10 * signs[1].length : 0);
     const weight = b => (b === 0 && song.pickup ? 0.6 : 1.6) + tracker.right[b].length;
     const total = bars.reduce((s, b) => s + weight(b), 0);
@@ -185,10 +181,6 @@
       const y = hand === 'left' ? bassTop + 120 : namesY;
       list.forEach((p, i) => {
         const { n, v } = p;
-        if (mode === 'edit' && n.source !== null) {
-          touch.push({ x: mid(v), id: n.source });
-          if (n.source === editor.at - 1) svg.insertBefore(svgRect(svg, mid(v) - 17, treble + 8, 34, namesY - treble - 2, 'cursor'), svg.firstChild);
-        }
         if (n.rest) return;
         if (n.tie || (n.continues && i === 0)) {
           const next = n.tie && list[i + 1];
@@ -202,7 +194,6 @@
         if (showNames) svgText(svg, cx, y, 'name' + state, wrong ? '✗' + name(r.midi) : name(n.midi));
         if (hand === 'left') return;
         if (n.lyric) svgText(svg, cx, lyricY, 'lyric', n.lyric);
-        if (mode === 'edit') return;
         touch.push({ x: cx, id: n.id });
         if (n.id === tracker.pos) {
           svg.insertBefore(svgRect(svg, cx - 17, treble + 8, 34, namesY - treble - 2, 'cursor'), svg.firstChild);
@@ -242,7 +233,6 @@
   }
 
   const systemOf = pos => {
-    if (!tracker.steps.length) return undefined;
     const s = tracker.steps[Math.min(pos, tracker.steps.length - 1)];
     return systems.find(y => y.bars.includes(s.bar));
   };
@@ -267,7 +257,6 @@
   }
 
   function report() {
-    if (mode !== 'play' || !tracker.steps.length) return;
     if (tracker.done) {
       const all = tracker.results.concat(tracker.leftResults).filter(Boolean), good = all.filter(r => r.ok).length, bad = all.length - good;
       const missed = tracker.steps.length - tracker.results.filter(Boolean).length;
@@ -290,21 +279,13 @@
   function start() {
     tracker = new Tracker(song, { bothHands, shift, singing: section === 'voce' });
     drawMenu();
-    $('songs').hidden = mode === 'edit';
-    $('heading').hidden = mode !== 'play';
-    $('status').hidden = mode === 'empty';
-    $('score').hidden = mode === 'empty';
-    $('settings').hidden = $('dock').hidden = mode !== 'edit';
-    $('edit').hidden = section !== 'mio';
-    $('backup').hidden = section !== 'mio' || mode === 'edit';
-    if (mode === 'empty') return;
     $('title').textContent = song.title;
     $('credit').textContent = song.credit + (song.entries ? ' Ogni voce parte dall’inizio quando la precedente arriva al numero 2.' : '');
     $('left').hidden = !song.left;
     $('left').setAttribute('aria-pressed', String(bothHands));
     $('names').setAttribute('aria-pressed', String(showNames));
     $('key').hidden = !!song.left;
-    $('key-name').textContent = name((song.minor ? 57 : 60) + shift + (song.key || 0)) + (song.minor ? ' minore' : ' maggiore');
+    $('key-name').textContent = name((song.minor ? 57 : 60) + shift) + (song.minor ? ' minore' : ' maggiore');
     $('lower').disabled = !canShift(-1);
     $('higher').disabled = !canShift(1);
     layout(); report();
@@ -319,25 +300,14 @@
   }
 
   function open(s) {
-    song = s; section = sectionOf(s); mode = 'play'; shift = 0; store.set('song', s.id);
-    start(); window.scrollTo(0, 0);
-  }
-
-  // Leaving the editor by another way than "Fatto": forget a song nothing was written in.
-  const tidy = () => { mine.list = mine.list.filter(s => s.notes.length || s.title); };
-
-  function openSection(id) {
-    tidy();
-    const songs = songsIn(id);
-    if (songs.length) { open(songs[0]); return; }
-    section = id; mode = 'empty';
+    song = s; section = sectionOf(s); shift = 0; store.set('song', s.id);
     start(); window.scrollTo(0, 0);
   }
 
   function drawMenu() {
     $('sections').textContent = $('songs').textContent = '';
     SECTIONS.forEach(([id, label]) => $('sections').appendChild(
-      menuButton(label, id === section, () => { if (id !== section || mode === 'edit') openSection(id); })));
+      menuButton(label, id === section, () => { if (id !== section) open(songsIn(id)[0]); })));
     const rows = {};
     songsIn(section).forEach(s => {
       const g = s.group || '';
@@ -347,77 +317,9 @@
         rows[g] = document.createElement('div'); rows[g].className = 'row';
         box.appendChild(rows[g]); $('songs').appendChild(box);
       }
-      rows[g].appendChild(menuButton(s.title, s.id === song.id && mode === 'play', () => open(s)));
+      rows[g].appendChild(menuButton(s.title, s === song, () => open(s)));
     });
-    if (section !== 'mio') return;
-    if (mode === 'empty') {
-      const p = document.createElement('p'); p.id = 'hint';
-      p.textContent = 'Qui puoi copiare le note di uno spartito toccandole su una tastiera, e poi suonarle come gli altri brani. Restano salvate solo su questo dispositivo.';
-      $('songs').appendChild(p);
-    }
-    const add = menuButton('Nuovo brano', false, () => { const s = Mine.blank(); mine.list.push(s); edit(s); });
-    add.id = 'new'; add.removeAttribute('aria-current');
-    let row = rows[''];
-    if (!row) { row = document.createElement('div'); row.className = 'row'; $('songs').appendChild(row); }
-    row.appendChild(add);
-    $('backup-text').value = $('backup-status').textContent = '';
   }
-
-  /* ---------- your own songs ---------- */
-
-  const editor = new Editor({
-    draw: changed => drawEditor(changed),
-    close: () => {
-      const s = editor.song;
-      if (!s.notes.length && !s.title) { mine.remove(s.id); openSection('mio'); return; } // nothing written
-      open(Mine.toSong(s, true));
-    },
-    remove: () => { mine.remove(editor.song.id); openSection('mio'); }
-  });
-
-  MAJOR.forEach((k, i) => {
-    const o = document.createElement('option'), minor = ['A', 'Bb', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'][i];
-    o.value = i; o.textContent = pretty(k[0]) + ' maggiore / ' + pretty(minor) + ' minore';
-    $('song-key').appendChild(o);
-  });
-
-  function edit(saved) {
-    mode = 'edit'; section = 'mio'; shift = 0;
-    editor.open(saved);
-    song = Mine.toSong(saved, false); store.set('song', saved.id);
-    start(); drawEditor(false); window.scrollTo(0, 0);
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  }
-
-  function drawEditor(changed) {
-    const saved = !changed || mine.save();
-    song = Mine.toSong(editor.song, false);
-    tracker = new Tracker(song, {});
-    layout();
-    if (!saved) say([['Non riesco a salvare il brano su questo dispositivo.', 'bad'], ' Fai una copia di sicurezza prima di chiudere.']);
-    else say([!editor.song.notes.length ? 'Scegli la durata, poi tocca un tasto per scrivere la nota.'
-      : editor.at < editor.song.notes.length ? 'La prossima nota va subito dopo quella evidenziata' + (editor.at ? '.' : ': ora all’inizio.')
-        : 'Tocca una nota sullo spartito per correggere da lì.']);
-    const box = $('score').querySelector('.cursor');
-    if (!box) return;
-    const r = box.getBoundingClientRect(), top = document.querySelector('header').offsetHeight, bottom = $('dock').getBoundingClientRect().top;
-    if (r.top < top || r.bottom + 30 > bottom) window.scrollBy({ top: r.bottom + 40 - bottom, behavior: 'smooth' });
-  }
-
-  $('edit').addEventListener('click', () => edit(mine.find(song.id)));
-  $('backup').addEventListener('toggle', () => { if ($('backup').open && mine.list.length) $('backup-text').value = mine.backup(); });
-  $('backup-copy').addEventListener('click', () => {
-    const t = $('backup-text'), done = () => { $('backup-status').textContent = 'Copiato: ora incollalo in una nota.'; };
-    t.value = mine.backup(); t.focus(); t.select();
-    const byHand = () => { $('backup-status').textContent = 'Il testo è selezionato: tocca Copia.'; };
-    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, byHand); else byHand();
-  });
-  $('backup-restore').addEventListener('click', () => {
-    const n = mine.restore($('backup-text').value);
-    if (n > 0) openSection('mio');
-    $('backup-status').textContent = n === -1 ? 'Questo testo non è una copia di sicurezza valida.' : n === -2 ? 'Non riesco a salvare su questo dispositivo.'
-      : n === 0 ? 'Questi brani ci sono già tutti.' : n === 1 ? 'Un brano recuperato.' : n + ' brani recuperati.';
-  });
 
   function goTo(step) {
     tracker.reset(step);
@@ -496,7 +398,7 @@
 
   function heard(notes, now) {
     const before = systemOf(tracker.pos);
-    if (mode !== 'play' || !tracker.steps.length || !tracker.hear(notes, now)) return;
+    if (!tracker.hear(notes, now)) return;
     const after = systemOf(tracker.pos);
     drawSystem(before);
     if (after !== before) drawSystem(after);
@@ -518,8 +420,7 @@
   $('mic').addEventListener('click', () => { if (mic.busy) return; if (mic.on) { micOff(); report(); } else micOn(); });
   $('score').addEventListener('click', e => {
     const step = e.target.getAttribute && e.target.getAttribute('data-step');
-    if (step === null || step === undefined) return;
-    if (mode === 'edit') editor.move(Number(step) + 1); else goTo(Number(step));
+    if (step !== null && step !== undefined) goTo(Number(step));
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && mic.on) { mic.ctx.resume(); keepAwake(); }

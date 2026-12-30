@@ -11,8 +11,8 @@
     return bars.map(bar => {
       let at = 0;
       return bar.split(' ').map(token => {
-        const m = /^(r|[A-G]#?\d):(\w+?)(~?)(?:@(\d+))?(?:=(.+))?$/.exec(token);
-        const n = { rest: m[1] === 'r', pitch: m[1], dur: m[2], tie: !!m[3], source: m[4] === undefined ? null : Number(m[4]), lyric: (m[5] || '').replace(/~/g, '\u00a0'), at };
+        const m = /^(r|[A-G]#?\d):(\w+?)(~?)(?:=(.+))?$/.exec(token);
+        const n = { rest: m[1] === 'r', pitch: m[1], dur: m[2], tie: !!m[3], lyric: (m[4] || '').replace(/~/g, '\u00a0'), at };
         at += QUAVERS[m[2]];
         if (!n.rest) {
           n.midi = toMidi(m[1]) + shift;
