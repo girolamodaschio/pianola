@@ -122,3 +122,9 @@ test('a mistake just before a repeated note stays marked', () => {
   [72, 74, 76, 74, 72, 71].forEach((m, i) => t.hear(one(m), i + 1));
   assert.equal(t.pos, 6); assert.deepEqual(t.results.map(r => r.ok), [true, true, true, false, true, true]);
 });
+test('a jump of an octave is heard, on the higher note', () => {
+  for (const low of [60, 64, 67]) {
+    const heard = listen(play([{ midi: low, t: 0.5 }, { midi: low + 12, t: 1 }], 48000, 2), 48000);
+    assert.deepEqual(heard.map(h => h[0].midi), [low, low + 12]);
+  }
+});

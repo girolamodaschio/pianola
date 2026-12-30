@@ -67,6 +67,15 @@
     },
 
     {
+      id: 'auguri', section: 'classici', time: '3/4', pickup: true,
+      title: 'Buon compleanno', credit: '«Tanti auguri a te», melodia di Patty e Mildred Hill, 1893.',
+      right: [
+        'G4:8d=Tan- G4:16=ti~au-', 'A4:4=gu- G4:4=ri C5:4=a', 'B4:2=te, G4:8d=tan- G4:16=ti~au-', 'A4:4=gu- G4:4=ri D5:4=a',
+        'C5:2=te, G4:8d=tan- G4:16=ti~au-', 'G5:4=gu- E5:4=ri C5:4=a', 'B4:4=(no- A4:4=me), F5:8d=tan- F5:16=ti~au-', 'E5:4=gu- C5:4=ri D5:4=a',
+        'C5:2=te!'
+      ]
+    },
+    {
       id: 'maman', section: 'classici', time: '4/4',
       title: 'Ah! vous dirai-je, maman', credit: 'Tradizionale francese, la melodia di «Brilla brilla la stellina».',
       right: [

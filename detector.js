@@ -117,9 +117,11 @@
 
     analyse(x, preStart) {
       const pre = this.long(x, preStart, this.win), post = this.long(x, FRAME - this.win, this.win);
-      // A key struck again while still ringing leaves almost nothing new: then subtract less.
+      // A key struck again while still ringing, or the one an octave above it, leaves
+      // almost nothing new: then subtract less.
       // Not when singing: a voice swelling on a held note would look the same.
-      return this.explain(x, pre, post, 1.1) || (this.singing ? null : this.explain(x, pre, post, 0.5));
+      return this.explain(x, pre, post, 1.1) || (this.singing ? null
+        : this.explain(x, pre, post, 0.5) || this.explain(x, pre, post, 0.15));
     }
 
     explain(x, pre, post, share) {
