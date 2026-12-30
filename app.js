@@ -246,10 +246,13 @@
 
   function report() {
     if (tracker.done) {
-      const all = tracker.results.concat(tracker.leftResults).filter(Boolean), good = all.filter(r => r.ok).length;
+      const all = tracker.results.concat(tracker.leftResults).filter(Boolean), good = all.filter(r => r.ok).length, bad = all.length - good;
+      const missed = tracker.steps.length - tracker.results.filter(Boolean).length;
       const again = song.section === 'voce' && canShift(1) ? ' Tocca + per ripetere un semitono più su.' : '';
-      say(good === all.length ? [['Bravissimo!', 'ok'], ' Tutte le note giuste.' + again]
-        : ['Finito: ', [good + ' giuste', 'ok'], ', ', [(all.length - good) + ' sbagliate', 'bad'], '.' + again]);
+      say(!bad && !missed ? [['Bravissimo!', 'ok'], ' Tutte le note giuste.' + again]
+        : ['Finito: ', [good + (good === 1 ? ' giusta' : ' giuste'), 'ok']]
+          .concat(bad ? [', ', [bad + (bad === 1 ? ' sbagliata' : ' sbagliate'), 'bad']] : [])
+          .concat(missed ? [', ' + missed + (missed === 1 ? ' non sentita' : ' non sentite') + ' (in nero)'] : [], ['.' + again]));
       return;
     }
     const want = name(tracker.steps[tracker.pos].midi), r = tracker.results[tracker.pos];
